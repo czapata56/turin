@@ -2,92 +2,144 @@
 include("template/header.php"); 
 
 if (!isset($_GET['id']) || empty($_GET['id'])) {
-    header("Location: reclamos.php");
+    header("Location: admin_reclamos.php");
     exit();
 }
 $idQueja = intval($_GET['id']);
 
-$queryDetalle = "SELECT * FROM quejas WHERE id = $idQueja LIMIT 1";
-$resultado = mysqli_query($conexion, $queryDetalle);
+$stmtDet = $conexion->prepare(
+    "SELECT q.*, u.nombre, u.apellido, c.casa, c.eje 
+     FROM quejas q 
+     INNER JOIN usuarios u ON q.iduser = u.id 
+     LEFT JOIN casas c ON u.id_casa = c.id
+     WHERE q.id = ? LIMIT 1"
+);
+$stmtDet->bind_param("i", $idQueja);
+$stmtDet->execute();
+$resultado = $stmtDet->get_result();
 
-if (mysqli_num_rows($resultado) === 0) {
-    echo "<div class='contenido_reclamos'><p>❌ No se encontró el trámite o no tienes permisos para verlo.</p><br><a href='reclamos.php' class='opcion_reclamo'>Volver</a></div>";
-    include("template/footer.php");
+if ($resultado->num_rows === 0) {
+    $stmtDet->close();
+    header("Location: admin_reclamos.php");
     exit();
 }
-$row = mysqli_fetch_assoc($resultado);
+$row = $resultado->fetch_assoc();
+$stmtDet->close();
 
-$queryComentarios = "SELECT c.*, u.nombre, u.apellido, u.rol FROM comentarios c 
-                     INNER JOIN usuarios u ON c.id_usuario = u.id 
-                     WHERE c.id_queja = $idQueja 
-                     ORDER BY c.id DESC";
-$resComentarios = mysqli_query($conexion, $queryComentarios);
+$stmtCom = $conexion->prepare(
+    "SELECT c.comentario, c.fotografia ,c.fecha_registro, u.nombre, u.apellido, u.rol 
+     FROM comentarios c 
+     INNER JOIN usuarios u ON c.id_usuario = u.id 
+     WHERE c.id_queja = ? 
+     ORDER BY c.id DESC"
+);
+$stmtCom->bind_param("i", $idQueja);
+$stmtCom->execute();
+$resComentarios = $stmtCom->get_result();
+
+$foto = trim((string)($row['fotografia'] ?? ''));
+$tieneFoto = ($foto !== '' && strtolower($foto) !== 'ninguna' && strtolower($foto) !== 'ninguno.jpg' && strtolower($foto) !== 'ninguna.jpg');
 ?>
 
 <div class="contenido_sub">
-    <section class="titulo">
+    <section class="titulo" style="margin-bottom: 8px;">
         <a class="regresar" href="admin_reclamos.php">
-            <img src="../images/regresar_cafe.png" alt="mas" />
+            <img src="../images/regresar_cafe.png" alt="Regresar" />
         </a>
-        <img src="../images/reclamos_cafe.png" alt="reclamos" />    
-        <h2>Detalle #<?php echo $row['id']; ?></h2>
+        <img src="../images/reclamos_cafe.png" alt="Reclamos" />    
+        <h2>Detalle #<?php echo (int)$row['id']; ?></h2>
     </section>
 
-    <div class="detalle-contenedor">
-        <div class="detalle-grupo">
-            <span class="detalle-label">Tipo de Trámite:</span>
-            <span class="detalle-valor"><strong><?php echo isset($row['tipo']) ? htmlspecialchars($row['tipo']) : 'No especificado'; ?></strong></span>
-        </div>
+    <div class="fin-compacto">
 
-        <div class="detalle-grupo">
-            <span class="detalle-label">Asunto:</span>
-            <div class="detalle-valor"><?php echo htmlspecialchars($row['asunto']); ?></div>
-        </div>
-
-        <div class="detalle-grupo">
-            <span class="detalle-label">Estado Actual:</span>
+        <div class="fila-meta-fin">
+            <div>
+                <strong style="color: #5c3d28;"><?php echo htmlspecialchars($row['nombre'] . " " . $row['apellido'], ENT_QUOTES, 'UTF-8'); ?></strong>
+                <?php if (!empty($row['casa'])): ?>
+                    <span style="color: #666; font-size: 12px;"> (Eje <?php echo (int)$row['eje']; ?> - Casa <?php echo (int)$row['casa']; ?>)</span>
+                <?php endif; ?>
+            </div>
             <span class="badge <?php echo strtolower(str_replace(' ', '-', $row['estado'])); ?>">
-                <?php echo htmlspecialchars($row['estado']); ?>
+                <?php echo htmlspecialchars($row['estado'], ENT_QUOTES, 'UTF-8'); ?>
             </span>
         </div>
 
-        <div class="detalle-grupo">
-            <span class="detalle-label">Descripción Completa:</span>
-            <div class="detalle-valor"><?php echo nl2br(htmlspecialchars($row['descripcion'])); ?></div>
+        <div>
+            <small style="color: #8c5a2b; font-weight: bold;"><?php echo htmlspecialchars($row['tipo'] ?? 'N/A', ENT_QUOTES, 'UTF-8'); ?></small>
+            <strong style="display: block; color: #333; margin-bottom: 3px;"><?php echo htmlspecialchars($row['asunto'], ENT_QUOTES, 'UTF-8'); ?></strong>
+            <div class="caja-desc-fin">
+                <?php echo nl2br(htmlspecialchars($row['descripcion'], ENT_QUOTES, 'UTF-8')); ?>
+            </div>
         </div>
 
-        <div class="detalle-grupo-foto">
-            <span class="detalle-label">Evidencia Fotográfica:</span>
-            <?php if (!empty($row['fotografia'])): ?>
-                <img src="../imgup/<?php echo $row['fotografia']; ?>" class="img-detalle" alt="Fotografía del reclamo">
-            <?php else: ?>
-                <div class="detalle-valor" style="color: #888; font-style: italic;">No se subió ninguna fotografía.</div>
-            <?php endif; ?>
-        </div>
+        <?php if ($tieneFoto): ?>
+            <div class="foto-mini-fin" onclick="document.getElementById('modalFotoFin').style.display='flex'">
+                <img src="../imgup/<?php echo htmlspecialchars($foto, ENT_QUOTES, 'UTF-8'); ?>" alt="Evidencia">
+                <span style="font-size: 12px; color: #5c3d28; font-weight: bold;">Toca para ampliar evidencia</span>
+            </div>
+        <?php endif; ?>
 
-        <div style="margin-top: 20px;">
-            <h3>Respuestas y Seguimiento</h3>
-            
-            <div class="comentarios-scroll-box">
-                <?php if(mysqli_num_rows($resComentarios) > 0): ?>
-                    <?php while($com = mysqli_fetch_assoc($resComentarios)): ?>
-                        <div class="bloque-comentario">
-                            <div class="meta-comentario">
-                                <span><strong><?php echo htmlspecialchars($com['nombre'] . " " . $com['apellido']); ?></strong> (<?php echo htmlspecialchars($com['rol']); ?>)</span>
-                                <span><?php echo date("d/m/Y H:i", strtotime($com['fecha_registro'])); ?></span>
+        <div>
+            <strong style="font-size: 12px; color: #5c3d28; display: block; margin-bottom: 4px;">Historial de Seguimiento</strong>
+            <div class="historial-compacto">
+                <?php if ($resComentarios->num_rows > 0): ?>
+                    <?php while ($com = $resComentarios->fetch_assoc()): ?>
+                        <?php 
+                            $fotoCom = trim((string)($com['fotografia'] ?? ''));
+                            $tieneFotoCom = ($fotoCom !== '' && file_exists("../imgup/" . $fotoCom));
+                        ?>
+                        <div class="item-com-admin <?php echo ($com['rol'] === 'admin') ? 'es-admin' : ''; ?>">
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #666; margin-bottom: 2px;">
+                                <strong><?php echo htmlspecialchars($com['nombre'] . " " . $com['apellido'], ENT_QUOTES, 'UTF-8'); ?> (<?php echo $com['rol'] === 'admin' ? 'Admin' : 'Vecino'; ?>)</strong>
+                                <span><?php echo date("d/m H:i", strtotime($com['fecha_registro'])); ?></span>
                             </div>
-                            <p><?php echo nl2br(htmlspecialchars($com['comentario'])); ?></p>
+                            <div style="color: #222;"><?php echo nl2br(htmlspecialchars($com['comentario'], ENT_QUOTES, 'UTF-8')); ?></div>
+
+                            <?php if ($tieneFotoCom): ?>
+                                <div class="mini-foto-com btn-ampliar-evidencia" data-src="../imgup/<?php echo htmlspecialchars($fotoCom, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <img src="../imgup/<?php echo htmlspecialchars($fotoCom, ENT_QUOTES, 'UTF-8'); ?>" alt="Foto comentario">
+                                    <span style="font-size: 11px; color: #5c3d28; font-weight: bold;">Toca para agrandar imagen</span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     <?php endwhile; ?>
                 <?php else: ?>
-                    <p>Su solicitud está siendo revisada. Sin comentarios por el momento.</p>
+                    <p style="margin: 2px 0; color: #888; font-size: 12px; font-style: italic;">Sin comentarios aún.</p>
                 <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
+<?php if ($tieneFoto): ?>
+<div id="modalFotoFin" class="visor-foto-modal" onclick="this.style.display='none'">
+    <img src="../imgup/<?php echo htmlspecialchars($foto, ENT_QUOTES, 'UTF-8'); ?>" alt="Evidencia ampliada">
+</div>
+<?php endif; ?>
+
+<div id="modalFotoAdmin" class="visor-foto-modal" onclick="this.style.display='none'">
+    <img id="imgVisorModalAdmin" src="" alt="Evidencia ampliada">
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const modalVisor = document.getElementById('modalFotoAdmin');
+    const imgVisor = document.getElementById('imgVisorModalAdmin');
+
+    document.querySelectorAll('.btn-ampliar-evidencia').forEach(el => {
+        el.addEventListener('click', function() {
+            const ruta = this.getAttribute('data-src');
+            if (ruta && modalVisor && imgVisor) {
+                imgVisor.src = ruta;
+                modalVisor.style.display = 'flex';
+            }
+        });
+    });
+});
+</script>
+
 <?php 
+$stmtCom->close();
 $conexion->close();
 include("template/footer.php"); 
 ?>

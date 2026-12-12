@@ -1,14 +1,34 @@
 <?php
-// Usamos el include que ya confirmamos que funciona
-include ("../db/db.php");
+include("../db/db.php");
+
+function guardarFirmaPng($base64String, $prefijo) {
+    if (empty($base64String) || strpos($base64String, 'data:image/png;base64,') !== 0) {
+        return null;
+    }
+
+    $datos = substr($base64String, strlen('data:image/png;base64,'));
+    $binario = base64_decode($datos);
+    if ($binario === false) {
+        return null;
+    }
+
+    $carpeta = "../images/firmas/";
+    if (!file_exists($carpeta)) {
+        mkdir($carpeta, 0755, true);
+    }
+
+    $nombreArchivo = $prefijo . "_" . uniqid() . ".png";
+    if (file_put_contents($carpeta . $nombreArchivo, $binario) !== false) {
+        return $nombreArchivo;
+    }
+
+    return null;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_reserva'])) {
     $id_reserva = intval($_POST['id_reserva']);
-    
-    // Capturamos los valores enviados por el formulario post-evento
     $elementos_aprobados = isset($_POST['inspeccion']) ? $_POST['inspeccion'] : [];
 
-    // Verificamos si cada elemento fue marcado en el array (1 = SÍ, 0 = NO)
     $b_damas_limpio         = in_array('b_damas_limpio', $elementos_aprobados) ? 1 : 0;
     $b_damas_papel          = in_array('b_damas_papel', $elementos_aprobados) ? 1 : 0;
     $b_damas_funciona       = in_array('b_damas_funciona', $elementos_aprobados) ? 1 : 0;
@@ -25,29 +45,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_reserva'])) {
     $hay_jabon              = in_array('hay_jabon', $elementos_aprobados) ? 1 : 0;
     $dispensadores_papel    = in_array('dispensadores_papel', $elementos_aprobados) ? 1 : 0;
 
-    // 1. PASO: Insertar el registro de la inspección física de salida usando 'POST'
+    $firmaPostBase64 = $_POST['firma_post_base64'] ?? '';
+    $nombreFirmaPost = guardarFirmaPng($firmaPostBase64, "firma_post_" . $id_reserva);
+
     $queryInspeccion = "INSERT INTO inspecciones_reserva 
                         (id_reserva, tipo_evento, b_damas_limpio, b_damas_papel, b_damas_funciona, 
                          b_caballeros_limpio, b_caballeros_papel, b_caballeros_funciona, 
                          lavamanos_limpios, lavamanos_funcionando, lavamanos_buen_estado, 
-                         dispensadores_jabon, hay_jabon, dispensadores_papel) 
-                        VALUES (?, 'POST', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                         dispensadores_jabon, hay_jabon, dispensadores_papel, firma) 
+                        VALUES (?, 'POST', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                         
     $stmtIns = mysqli_prepare($conexion, $queryInspeccion);
     
     if ($stmtIns) {
-        // Enlazamos de manera exacta los 13 parámetros numéricos correspondientes
-        mysqli_stmt_bind_param($stmtIns, "iiiiiiiiiiiii", 
+        mysqli_stmt_bind_param($stmtIns, "iiiiiiiiiiiiis", 
             $id_reserva, 
             $b_damas_limpio, $b_damas_papel, $b_damas_funciona,
             $b_caballeros_limpio, $b_caballeros_papel, $b_caballeros_funciona,
             $lavamanos_limpios, $lavamanos_funcionando, $lavamanos_buen_estado,
-            $dispensadores_jabon, $hay_jabon, $dispensadores_papel
+            $dispensadores_jabon, $hay_jabon, $dispensadores_papel,
+            $nombreFirmaPost
         );
         mysqli_stmt_execute($stmtIns);
         mysqli_stmt_close($stmtIns);
         
-        // 2. PASO: Modificar el estado de la reserva original a 'Finalizado'
         $queryUpdate = "UPDATE reservas SET estado = 'Finalizado' WHERE id = ?";
         $stmtUpd = mysqli_prepare($conexion, $queryUpdate);
         
@@ -57,7 +78,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_reserva'])) {
             mysqli_stmt_close($stmtUpd);
         }
         
-        // Redireccionamos sin errores al panel principal
         header("Location: admin_reservas_acep.php"); 
         exit();
     } else {

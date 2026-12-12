@@ -9,7 +9,7 @@
     --color-beige: #e6e3d6;
     --color-gris: #494845;
     --color-verde-claro: #A8BE90;
-    --color-claro: #FCF8EF;
+    --color-claro: #ffffff;
 }
 
 *{
@@ -33,6 +33,7 @@ body{
     background-repeat: no-repeat;
     background-size: cover;
     animation: rotate 6s infinite alternate linear;
+    background-color: var(--color-claro);
 }
 .login-card{
     position: relative;
@@ -95,7 +96,7 @@ body{
 }
 
 .login-form > input:hover{
-    border: 2px solid #000;
+    border: 2px solid var(--color-verde);
 }
 
 .login-form > button{
@@ -118,18 +119,6 @@ body{
     background: var(--color-gris);
 }
 
-.login-form > a{
-    color: #216ce7;
-    font-size: 0.9rem;
-    text-align: left;
-    text-decoration: none;
-    margin-bottom: 6px;
-    transition: all 0.375s;
-}
-
-.login-form > a:hover{
-    color: #10449A;
-}
 
 .bloqueo-pantalla-global {
     display: none; 
@@ -281,6 +270,5 @@ body{
     font-size: 16px; 
     margin: 0; 
 }
-
 
 /* FIN PANTALLA DE CARGA */

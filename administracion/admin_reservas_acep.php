@@ -65,17 +65,17 @@ while ($rowE = mysqli_fetch_assoc($resAdminRess)) {
                                 <td data-label="Vecino"><strong><?php echo htmlspecialchars($row['nombre']." ".$row['apellido']); ?></strong></td>
                                 <td data-label="N° Casa">Casa #<?php echo htmlspecialchars($row['numero_propiedad'] ?? 'S/N'); ?> Eje <?php echo htmlspecialchars($row['eje'] ?? 'S/N'); ?></td>
                                 <td data-label="Amenidad"><?php echo htmlspecialchars($row['lugar']); ?></td>
-                                <td data-label="Fecha de Reserva">📅 <?php echo date("d/m/Y", strtotime($row['fecha_reserva'])); ?></td>
-                                <td data-label="Horario Solicitado">🕒 <?php echo substr($row['hora_inicio'], 0, 5) . " a " . substr($row['hora_fin'], 0, 5); ?></td>
+                                <td data-label="Fecha de Reserva"><?php echo date("d/m/Y", strtotime($row['fecha_reserva'])); ?></td>
+                                <td data-label="Horario Solicitado"><?php echo substr($row['hora_inicio'], 0, 5) . " a " . substr($row['hora_fin'], 0, 5); ?></td>
                                 <td data-label="Acción">
                                     <a href="admin_checklist.php?id=<?php echo $row['id']; ?>" class="btn-gestionar-reserva">
-                                        🔎 Gestionar
+                                        Gestionar
                                     </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                         <?php else: ?>
-                            <tr><td colspan="6" style="text-align: center; color: #28a745; font-weight: bold; padding: 20px;">🟢 No hay solicitudes pendientes de autorización.</td></tr>
+                            <tr><td colspan="6" style="text-align: center; color: var(--color-verde); font-weight: bold; padding: 20px;">No hay solicitudes pendientes de autorización.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -103,12 +103,12 @@ while ($rowE = mysqli_fetch_assoc($resAdminRess)) {
                         <td data-label="Vecino"><strong><?php echo htmlspecialchars($rowE['nombre']." ".$rowE['apellido']); ?></strong></td>
                         <td data-label="N° Casa">Casa #<?php echo htmlspecialchars($rowE['numero_propiedad'] ?? 'S/N'); ?> Eje <?php echo htmlspecialchars($rowE['eje'] ?? 'S/N'); ?></td>
                         <td data-label="Amenidad"><?php echo htmlspecialchars($rowE['lugar']); ?></td>
-                        <td data-label="Fecha de Reserva">📅 <?php echo date("d/m/Y", strtotime($rowE['fecha_reserva'])); ?></td>
-                        <td data-label="Horario Solicitado">🕒 <?php echo substr($rowE['hora_inicio'], 0, 5) . " a " . substr($rowE['hora_fin'], 0, 5); ?></td>
+                        <td data-label="Fecha de Reserva"><?php echo date("d/m/Y", strtotime($rowE['fecha_reserva'])); ?></td>
+                        <td data-label="Horario Solicitado"><?php echo substr($rowE['hora_inicio'], 0, 5) . " a " . substr($rowE['hora_fin'], 0, 5); ?></td>
                         <td data-label="Estado / Acción">
                         <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
-                            <a href="admin_checklist_post.php?id=<?php echo $rowE['id']; ?>" class="btn-gestionar-reserva" style="background-color: #28a745; text-decoration: none; color: white; padding: 6px 12px; border-radius: 4px; font-size: 0.85rem;">
-                                🏁 Finalizar Evento
+                            <a href="admin_checklist_post.php?id=<?php echo $rowE['id']; ?>" class="btn-gestionar-reserva" style="background-color: var(--color-cafe); text-decoration: none; color: white; padding: 6px 12px; border-radius: 4px; font-size: 10px;">
+                                Finalizar Evento
                             </a>
                         </div>
                         </td>

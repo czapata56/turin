@@ -91,7 +91,7 @@ if($accion == "agregar"){
         header('Location:admin_amenidades_nuevas.php'); 
         exit();
     } else { 
-        $_SESSION['notificacion_error'] = "❌ Error al subir una de las imágenes.";
+        $_SESSION['notificacion_error'] = "Error al subir una de las imágenes.";
         header('Location:admin_amenidades_nuevas.php'); 
     } 
 } 
@@ -130,7 +130,6 @@ $conexion->close();
 </div>
 
 <script>
-// MOSTRAR FOTOGRAFIA DE RECLAMO O SOLICITUD
 
     function previewImagen(input, previewId) {
         const file = input.files[0];

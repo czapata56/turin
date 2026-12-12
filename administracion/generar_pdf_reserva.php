@@ -1,20 +1,42 @@
 <?php
-include ("../db/db.php");
+include("../db/db.php");
 if (!isset($_GET['id']) || empty($_GET['id'])) {
     exit("ID de reserva inválido.");
 }
 
 $id_reserva = intval($_GET['id']);
 
-// 2. Consultas para extraer la información de la base de datos
-$info = mysqli_fetch_assoc(mysqli_query($conexion, "SELECT r.*, a.nombre AS lugar, u.nombre, u.apellido, c.casa FROM reservas r INNER JOIN amenidades a ON r.amenidad_id = a.id INNER JOIN usuarios u ON r.id_user = u.id LEFT JOIN casas c ON u.id_casa = c.id WHERE r.id = $id_reserva"));
-$resCheck = mysqli_query($conexion, "SELECT * FROM inspecciones_reserva WHERE id_reserva = $id_reserva");
+$stmtInfo = $conexion->prepare(
+    "SELECT r.*, a.nombre AS lugar, u.nombre, u.apellido, c.casa, c.eje 
+     FROM reservas r 
+     INNER JOIN amenidades a ON r.amenidad_id = a.id 
+     INNER JOIN usuarios u ON r.id_user = u.id 
+     LEFT JOIN casas c ON u.id_casa = c.id 
+     WHERE r.id = ? LIMIT 1"
+);
+$stmtInfo->bind_param("i", $id_reserva);
+$stmtInfo->execute();
+$info = $stmtInfo->get_result()->fetch_assoc();
+$stmtInfo->close();
 
-$pre = null; $post = null;
-while($c = mysqli_fetch_assoc($resCheck)) {
-    if($c['tipo_evento'] === 'PRE') $pre = $c;
-    if($c['tipo_evento'] === 'POST') $post = $c;
+$stmtCheck = $conexion->prepare("SELECT * FROM inspecciones_reserva WHERE id_reserva = ? ORDER BY id ASC");
+$stmtCheck->bind_param("i", $id_reserva);
+$stmtCheck->execute();
+$resCheck = $stmtCheck->get_result();
+
+$pre = null;
+$post = null;
+while ($c = $resCheck->fetch_assoc()) {
+    if ($c['tipo_evento'] === 'PRE') $pre = $c;
+    if ($c['tipo_evento'] === 'POST') $post = $c;
 }
+$stmtCheck->close();
+
+$firmaPreFile  = ($pre && !empty($pre['firma'])) ? basename($pre['firma']) : '';
+$firmaPostFile = ($post && !empty($post['firma'])) ? basename($post['firma']) : '';
+
+$tieneFirmaPre  = ($firmaPreFile !== '' && file_exists("../images/firmas/" . $firmaPreFile));
+$tieneFirmaPost = ($firmaPostFile !== '' && file_exists("../images/firmas/" . $firmaPostFile));
 
 $items = [
     'b_damas_limpio' => 'Baños damas limpio?',
@@ -37,46 +59,83 @@ $items = [
     <meta charset="UTF-8">
     <title>Constancia de Inspección #<?php echo $id_reserva; ?></title>
     <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; color: #333; line-height: 1.5; padding: 30px; max-width: 800px; margin: 0 auto; }
-        .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #8b5a16; padding-bottom: 15px; }
-        .header h2 { color: #8b5a16; margin: 0; font-size: 1.6rem; }
-        .header h3 { color: #555; margin: 5px 0 0 0; font-size: 1.1rem; font-weight: 500; }
-        .meta-box { background: #f3efe9; padding: 20px; border-radius: 8px; margin-bottom: 25px; font-size: 0.95rem; border: 1px solid #e8e2d5; }
-        .meta-box p { margin: 6px 0; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.95rem; }
-        th { background-color: #8b5a16; color: white; padding: 12px; text-align: left; }
-        td { padding: 12px; border-bottom: 1px solid #e8e2d5; }
+        @import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;500;600;700&display=swap');
+
+        body { font-family: 'Comfortaa', cursive; color: #333; line-height: 1.5; padding: 30px; max-width: 800px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #8D5E0B; padding-bottom: 12px; }
+        .header h2 { color: #8D5E0B; margin: 0; font-size: 1rem; }
+        .header h3 { color: #555; margin: 4px 0 0 0; font-size: 0.8rem; font-weight: 500; }
+        .meta-box { background: #e6e3d6; padding: 16px 20px; border-radius: 8px; margin-bottom: 20px; font-size: 0.7rem; border: 1px solid #e8e2d5; }
+        .meta-box p { margin: 5px 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.7rem; }
+        th { background-color: #8D5E0B; color: white; padding: 10px 12px; text-align: left; }
+        td { padding: 9px 12px; border-bottom: 1px solid #e8e2d5; }
         .text-center { text-align: center; font-weight: bold; }
-        .si { color: #28a745; }
-        .no { color: #dc3545; }
-        
-        /* Estilos especiales que ocultan elementos innecesarios al momento de imprimir o guardar como PDF */
+        .si { color: #31412D; }
+        .no { color: #31412D; }
+
+        .firmas-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 28px;
+            page-break-inside: avoid;
+        }
+        .firma-card {
+            border: 1px solid #e6e3d6;
+            background: #e6e3d6;
+            border-radius: 8px;
+            padding: 12px 15px;
+            text-align: center;
+        }
+        .firma-img-box {
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid #8b5a16;
+            margin-bottom: 8px;
+        }
+        .firma-img-box img {
+            max-height: 100px;
+            max-width: 100%;
+            object-fit: contain;
+        }
+        .firma-vacia {
+            color: #999;
+            font-size: 0.6rem;
+            font-style: italic;
+        }
+        .firma-titulo {
+            font-weight: bold;
+            color: #8D5E0B;
+            font-size: 0.6rem;
+            display: block;
+        }
+        .firma-sub {
+            font-size: 0.78rem;
+            color: #666;
+        }
+
         @media print {
-            body { padding: 0; }
+            body { padding: 10px; }
             .btn-imprimir { display: none; }
         }
     </style>
 </head>
 <body>
 
-    <!-- Botón flotante para activar la impresión manual si el auto-open se bloquea -->
-    <div class="btn-imprimir" style="text-align: right; margin-bottom: 20px;">
-        <button onclick="window.print()" style="background-color: #8b5a16; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer;">
-            🖨️ Imprimir / Guardar PDF
-        </button>
-    </div>
-
     <div class="header">
-        <h2>CONDOMINIO RESIDENCIAL</h2>
+        <h2>RESIDENCIAL VILLAS TURÍN</h2>
         <h3>Constancia de Inspección de Amenidades</h3>
     </div>
     
     <div class="meta-box">
         <p><strong>Código de Reserva:</strong> #<?php echo $id_reserva; ?></p>
-        <p><strong>Vecino Asignado:</strong> <?php echo htmlspecialchars($info['nombre'] . ' ' . $info['apellido']); ?> (Casa #<?php echo htmlspecialchars($info['casa'] ?? 'S/N'); ?>)</p>
-        <p><strong>Espacio / Amenidad:</strong> <?php echo htmlspecialchars($info['lugar']); ?></p>
-        <p style="margin-top: 12px; color: #28a745;"><strong>📅 Horario de Entrada (PRE):</strong> <?php echo $pre ? date("d/m/Y H:i", strtotime($pre['creado_el'])) : 'No registrado'; ?></p>
-        <p style="color: #dc3545;"><strong>📅 Horario de Salida (POST):</strong> <?php echo $post ? date("d/m/Y H:i", strtotime($post['creado_el'])) : 'No registrado'; ?></p>
+        <p><strong>Vecino Asignado:</strong> <?php echo htmlspecialchars(($info['nombre'] ?? '') . ' ' . ($info['apellido'] ?? ''), ENT_QUOTES, 'UTF-8'); ?> (<?php echo !empty($info['eje']) ? 'Eje ' . (int)$info['eje'] . ' - ' : ''; ?>Casa #<?php echo htmlspecialchars($info['casa'] ?? 'S/N', ENT_QUOTES, 'UTF-8'); ?>)</p>
+        <p><strong>Espacio / Amenidad:</strong> <?php echo htmlspecialchars($info['lugar'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+        <p style="margin-top: 10px; color: #31412D;"><strong>Horario de Entrada (PRE):</strong> <?php echo !empty($pre['creado_el']) ? date("d/m/Y H:i", strtotime($pre['creado_el'])) : 'No registrado'; ?></p>
+        <p style="color: #8D5E0B;"><strong>Horario de Salida (POST):</strong> <?php echo !empty($post['creado_el']) ? date("d/m/Y H:i", strtotime($post['creado_el'])) : 'No registrado'; ?></p>
     </div>
 
     <table>
@@ -102,13 +161,31 @@ $items = [
         </tbody>
     </table>
 
-    <!-- 3. SCRIPT MÁGICO: Abre automáticamente la ventana de guardado/impresión del sistema al cargar 
-    <script>
-        window.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                window.print();
-            }, 500);
-        });
-    </script>-->
+    <div class="firmas-grid">
+        <div class="firma-card">
+            <div class="firma-img-box">
+                <?php if ($tieneFirmaPre): ?>
+                    <img src="../images/firmas/<?php echo rawurlencode($firmaPreFile); ?>" alt="Firma Pre-Evento">
+                <?php else: ?>
+                    <span class="firma-vacia">Sin firma registrada</span>
+                <?php endif; ?>
+            </div>
+            <span class="firma-titulo">Firma de Entrega (Pre-Evento)</span>
+            <span class="firma-sub"><?php echo htmlspecialchars(($info['nombre'] ?? '') . ' ' . ($info['apellido'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
+        </div>
+
+        <div class="firma-card">
+            <div class="firma-img-box">
+                <?php if ($tieneFirmaPost): ?>
+                    <img src="../images/firmas/<?php echo rawurlencode($firmaPostFile); ?>" alt="Firma Post-Evento">
+                <?php else: ?>
+                    <span class="firma-vacia">Pendiente de cierre</span>
+                <?php endif; ?>
+            </div>
+            <span class="firma-titulo">Firma de Devolución (Post-Evento)</span>
+            <span class="firma-sub"><?php echo htmlspecialchars(($info['nombre'] ?? '') . ' ' . ($info['apellido'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></span>
+        </div>
+    </div>
+
 </body>
 </html>

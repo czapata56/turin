@@ -4,26 +4,31 @@ include("template/header.php");
 if (isset($_GET['cambiar_estado']) && !empty($_GET['cambiar_estado'])) {
     $idAvisoEstado = intval($_GET['cambiar_estado']);
     
-    $updateEstado = "UPDATE usuarios SET reset = '1', contraseña = '123456' WHERE id = $idAvisoEstado";
+    $passTemporal = password_hash('123456', PASSWORD_DEFAULT);
     
-    if (mysqli_query($conexion, $updateEstado)) {
-        if (session_status() === PHP_SESSION_NONE) { session_start(); }
-        $_SESSION['notificacion_exito'] = "✅ la contraseña se ha reiniciado";
-        
+    $stmt = $conexion->prepare("UPDATE usuarios SET reset = 1, contrasena = ? WHERE id = ?");
+    $stmt->bind_param("si", $passTemporal, $idAvisoEstado);
+    
+    if (session_status() === PHP_SESSION_NONE) { 
+        session_start(); 
+    }
+
+    if ($stmt->execute()) {
+        $stmt->close();
+        $_SESSION['notificacion_exito'] = "La contraseña se ha reiniciado a 123456";
         header("Location: admin_usuarios.php");
         exit();
     } else {
-        $_SESSION['notificacion_error'] = "ocurrio un problema";
-        
+        $stmt->close();
+        $_SESSION['notificacion_error'] = "Ocurrió un problema al reiniciar";
         header("Location: admin_usuarios.php");
         exit();
     }
 }
 
-$queryPendientes = "SELECT * FROM usuarios";
+$queryPendientes = "SELECT id, nombre, apellido, usuario, rol FROM usuarios";
 $resPendientes = mysqli_query($conexion, $queryPendientes);
 ?>
-
 
 <div class="contenido_sub">
     <section class="titulo">
@@ -33,16 +38,23 @@ $resPendientes = mysqli_query($conexion, $queryPendientes);
         <img src="../images/informacion_cafe.png" alt="reclamos" />    
         <h2>Reinicio de contraseñas</h2>
     </section>
+            <section class="opciones_sub">          
+            
+            <a class="opcion_sub" href="crear_usuario.php">
+                    <img src="../images/info.png" alt="mas" />Nuevo usuario
+            </a>
+
+        </section>
+        <br>
 
     <div class="tabla-contenedor">
-        <h3">Usuarios</h3>
+        <h4>Usuarios</h4>
         
-        <!-- INPUT DE BÚSQUEDA GLOBAL -->
         <div class="contenedor-buscador-tabla">
-            <input type="text" id="buscarCobro" class="input-buscar-tabla" placeholder="🔍 Buscar">
+            <input type="text" id="buscarCobro" class="input-buscar-tabla" placeholder="Buscar">
         </div>
         
-        <div class="tabla-scroll">
+        <div class="tabla-scroll-contenedor">
             <table>
                 <thead>
                     <tr>
@@ -57,13 +69,14 @@ $resPendientes = mysqli_query($conexion, $queryPendientes);
                     <?php if(mysqli_num_rows($resPendientes) > 0): ?>
                         <?php while($row = mysqli_fetch_assoc($resPendientes)): ?>
                             <tr>
-                                <td><?php echo htmlspecialchars($row['nombre'] ?? 'S/E'); ?></td>
-                                
-                                <td><?php echo htmlspecialchars($row['apellido'] ?? 'S/N'); ?></td>
-                                <td><?php echo htmlspecialchars($row['usuario']); ?></td>
-                                <td><?php echo htmlspecialchars($row['rol']); ?></td>
+                                <td><?php echo htmlspecialchars($row['nombre'] ?? 'S/E', ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo htmlspecialchars($row['apellido'] ?? 'S/N', ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo htmlspecialchars($row['usuario'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td><?php echo htmlspecialchars($row['rol'], ENT_QUOTES, 'UTF-8'); ?></td>
                                 <td>
-                                    <a href="admin_usuarios.php?cambiar_estado=<?php echo $row['id']; ?>"  class="btn-gestionar-pago">
+                                    <a href="admin_usuarios.php?cambiar_estado=<?php echo (int)$row['id']; ?>" 
+                                       class="btn-gestionar-pago"
+                                       onclick="return confirm('¿Seguro que deseas reiniciar la contraseña de <?php echo htmlspecialchars($row['usuario'], ENT_QUOTES, 'UTF-8'); ?> a 123456?');">
                                         Reset
                                     </a>
                                 </td>
@@ -72,11 +85,11 @@ $resPendientes = mysqli_query($conexion, $queryPendientes);
                         
                         <tr id="sinResultados" style="display: none;">
                             <td colspan="5" style="text-align: center; color: #6c757d; font-style: italic; padding: 20px;">
-                                ❌ No se encontraron resultados.
+                                No se encontraron resultados.
                             </td>
                         </tr>
                     <?php else: ?>
-                        <tr><td colspan="5" style="text-align: center; color: #28a745; font-weight: bold; padding: 20px;">No existen usuarios</td></tr>
+                        <tr><td colspan="5" style="text-align: center; color: var(--color-verde); font-weight: bold; padding: 20px;">No existen usuarios</td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>
@@ -84,7 +97,6 @@ $resPendientes = mysqli_query($conexion, $queryPendientes);
     </div>
 </div>
 
-<!-- MOTOR JAVASCRIPT PARA FILTRADO EN TIEMPO REAL -->
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const inputBuscar = document.getElementById('buscarCobro');
@@ -96,7 +108,6 @@ document.addEventListener('DOMContentLoaded', function() {
         let coincidencias = 0;
 
         filasTabla.forEach(fila => {
-            // Evaluamos todo el texto de la fila, incluyendo la nueva celda del Eje
             const textoFila = fila.textContent.toLowerCase();
             
             if (textoFila.includes(valorFiltro)) {

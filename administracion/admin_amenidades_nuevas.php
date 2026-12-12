@@ -20,7 +20,7 @@ $resAdmin = mysqli_query($conexion, $queryAdmin);
         </section>
         <div class="admin-tabla-container">
             <h4>Lista de amenidades</h4>
-            <div class="tabla-scroll-contenedor">
+            <div class="tabla-scroll-contenedor-amenidades">
                 <table class="tabla-responsiva">
                     <thead>
                         <tr>

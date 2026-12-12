@@ -1,51 +1,63 @@
 <?php 
 include("template/header.php"); 
 
-$txttitulo = (isset($_POST['titulo'])) ? $_POST['titulo'] : "sin valor"; 
-$txtcontenido = (isset($_POST['contenido'])) ? $_POST['contenido'] : "sin valor"; 
-$accion = (isset($_POST['accion'])) ? $_POST['accion'] : "sin valor"; 
+$errorAviso = "";
 
-if ($accion == "agregar") { 
-    $txttitulo_esc = mysqli_real_escape_string($conexion, $txttitulo);
-    $txtcontenido_esc = mysqli_real_escape_string($conexion, $txtcontenido);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'agregar') { 
+    $txttitulo = trim($_POST['titulo'] ?? ''); 
+    $txtcontenido = trim($_POST['contenido'] ?? ''); 
 
-    $consulta = "INSERT INTO avisos (id, titulo, contenido, estado, id_user) 
-                 VALUES (NULL, '$txttitulo_esc', '$txtcontenido_esc', 'pendiente', '$iduser')"; 
-    
-    if (mysqli_query($conexion, $consulta)) {
-        if (session_status() === PHP_SESSION_NONE) { session_start(); }
-        
-        $_SESSION['notificacion_exito'] = " Aviso publicado con éxito.";
-        
-        header('Location:admin_avisos.php');
-        exit();
+    if ($txttitulo === '' || $txtcontenido === '') {
+        $errorAviso = "Por favor, completa el título y el contenido del aviso.";
     } else {
-        echo "❌ Error al publicar en la base de datos: " . mysqli_error($conexion);
+        $iduser = intval($iduser);
+        $estado = 'pendiente';
+
+        $stmt = $conexion->prepare(
+            "INSERT INTO avisos (titulo, contenido, estado, id_user) 
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param("sssi", $txttitulo, $txtcontenido, $estado, $iduser);
+        
+        if ($stmt->execute()) {
+            $stmt->close();
+            if (session_status() === PHP_SESSION_NONE) { session_start(); }
+            $_SESSION['notificacion_exito'] = "Aviso publicado con éxito.";
+            header('Location: admin_avisos.php');
+            exit();
+        } else {
+            $stmt->close();
+            $errorAviso = "Error al publicar el aviso en la base de datos.";
+        }
     }
 } 
 ?>
 
-<!-- PANTALLA DE CARGA -->
 <div id="pantalla-carga" class="pantalla-carga" style="display: none;">
     <div class="spinner-contenedor">
         <div class="spinner"></div>
-        <p>Procesando y subiendo ... Por favor espera.</p>
+        <p>Procesando y publicando... Por favor espera.</p>
     </div>
 </div>
-
-
 
 <div class="contenido_sub">
     <section class="titulo">
         <a class="regresar" href="admin_avisos.php">
-            <img src="../images/regresar_cafe.png" alt="volver" />
+            <img src="../images/regresar_cafe.png" alt="Volver" />
         </a>
-        <img src="../images/informacion_cafe.png" alt="avisos" />    
+        <img src="../images/informacion_cafe.png" alt="Avisos" />    
         <h2>Publicar Avisos</h2>
     </section>
 
     <div class="admin-contenedor">
-        <h3>Formulario de Publicación</h3>
+        <h4>Formulario de Publicación</h4>
+
+        <?php if ($errorAviso !== ""): ?>
+            <div style="background: var(--color-cafe); color: var(--color-claro); padding: 10px 14px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; font-weight: bold;">
+                <?php echo htmlspecialchars($errorAviso, ENT_QUOTES, 'UTF-8'); ?>
+            </div>
+        <?php endif; ?>
+
         <form method="POST" id="form-nuevo-aviso">
             <label class="label-admin">Título del Aviso:</label>
             <input type="text" name="titulo" class="form-control" placeholder="Ej: CORTE DE AGUA MANTENIMIENTO" required oninput="this.value = this.value.toUpperCase()">
