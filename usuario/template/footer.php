@@ -67,9 +67,11 @@
     ?>
 
     });
-    
+
 
     </script>
-
+    
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="../js/visor_pdf.js"></script>
 </body>
 </html>

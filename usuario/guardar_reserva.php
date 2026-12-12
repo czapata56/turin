@@ -7,12 +7,12 @@ $iduser = isset($_SESSION['iduser']) ? intval($_SESSION['iduser']) : (isset($_SE
 header('Content-Type: application/json');
 
 if ($iduser === 0) {
-    echo json_encode(['status' => 'error', 'message' => '❌ Sesión expirada. Por favor vuelve a iniciar sesión.']);
+    echo json_encode(['status' => 'error', 'message' => 'Sesión expirada. Por favor vuelve a iniciar sesión.']);
     exit();
 }
 
 if (!isset($_POST['amenidad_id']) || !isset($_POST['fecha']) || !isset($_POST['hora_inicio']) || !isset($_POST['hora_fin'])) {
-    echo json_encode(['status' => 'error', 'message' => '⚠️ Faltan parámetros requeridos.']);
+    echo json_encode(['status' => 'error', 'message' => 'Faltan parámetros requeridos.']);
     exit();
 }
 
@@ -30,7 +30,7 @@ $queryValidar = "SELECT id FROM reservas
 $resValidar = mysqli_query($conexion, $queryValidar);
 
 if (mysqli_num_rows($resValidar) > 0) {
-    echo json_encode(['status' => 'error', 'message' => '❌ Este horario ya ha sido solicitado o reservado por alguien más.']);
+    echo json_encode(['status' => 'error', 'message' => 'Este horario ya ha sido solicitado o reservado por alguien más.']);
     $conexion->close();
     exit();
 }

@@ -1,4 +1,5 @@
-<?php include("template/header.php"); 
+<?php 
+include("template/header.php"); 
 
 $queryPendientes = "SELECT * FROM avisos WHERE estado = 'pendiente' ORDER BY id DESC";
 $resPendientes = mysqli_query($conexion, $queryPendientes);
@@ -6,38 +7,46 @@ $resPendientes = mysqli_query($conexion, $queryPendientes);
 
 <div class="contenido_sub">
     <section class="titulo">
-            <a class="regresar" href="menu.php">
-                <img src="../images/regresar.png" alt="mas" />
-            </a>
-        <img src="../images/informacion_verde.png" alt="informacion" />
+        <a class="regresar" href="menu.php">
+            <img src="../images/regresar.png" alt="Regresar" />
+        </a>
+        <img src="../images/informacion_verde.png" alt="Información" />
         <h2>Información</h2>    
     </section>
         
     <section class="opciones_sub">          
         <a class="opcion_sub" href="actas_asamblea.php">
-            <img src="../images/info.png" alt="mas" />Actas de asamblea
+            <img src="../images/info.png" alt="Actas de asamblea" />Actas de asamblea
         </a>
         <br>
         <a class="opcion_sub" href="actas_junta.php">
-            <img src="../images/info.png" alt="mas" />Actas de junta directiva
+            <img src="../images/info.png" alt="Actas de junta directiva" />Actas de junta directiva
         </a>
     </section>
 
     <div class="bloque-avisos">
-        <h2><img src="../images/informacion_verde.png" alt="icono" />Avisos importantes!</h2>
+        <h2><img src="../images/informacion_verde.png" alt="Avisos" />Avisos importantes!</h2>
         
         <div class="avisos-scroll-contenedor">
-            <?php if(mysqli_num_rows($resPendientes) > 0): ?>
-                <?php while($row = mysqli_fetch_assoc($resPendientes)): ?>
-                    
+            <?php if ($resPendientes && mysqli_num_rows($resPendientes) > 0): ?>
+                <?php while ($row = mysqli_fetch_assoc($resPendientes)): ?>
+                    <?php 
+                        $fechaAviso = $row['fecha'] ?? $row['fecha_registro'] ?? $row['created_at'] ?? '';
+                    ?>
                     <div class="card-aviso">
-                        <h3><?php echo htmlspecialchars($row['titulo']); ?></h3>
-                        <p><?php echo nl2br(htmlspecialchars($row['contenido'])); ?></p>
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                            <h3 style="margin-bottom: 6px;"><?php echo htmlspecialchars($row['titulo'], ENT_QUOTES, 'UTF-8'); ?></h3>
+                            <?php if ($fechaAviso !== ''): ?>
+                                <small style="font-size: 11px; color: #777; white-space: nowrap;">
+                                    <?php echo date("d/m/Y", strtotime($fechaAviso)); ?>
+                                </small>
+                            <?php endif; ?>
+                        </div>
+                        <p><?php echo nl2br(htmlspecialchars($row['contenido'], ENT_QUOTES, 'UTF-8')); ?></p>
                     </div>
-
                 <?php endwhile; ?>
             <?php else: ?>
-                <span class="sin-avisos"> No hay avisos importantes publicados por el momento.</span>
+                <span class="sin-avisos">No hay avisos importantes publicados por el momento.</span>
             <?php endif; ?>
         </div>
     </div>

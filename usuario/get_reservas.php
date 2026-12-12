@@ -3,7 +3,7 @@ include("../db/db.php");
 $amenidad_id = intval($_GET['amenidad_id']);
 
 $query = "SELECT fecha_reserva, hora_inicio, hora_fin FROM reservas 
-          WHERE amenidad_id = $amenidad_id AND estado = 'Confirmado' OR estado = 'Pendiente de Autorizacion'";
+          WHERE amenidad_id = $amenidad_id AND estado = 'Confirmado' OR estado = 'Pendiente de Autorizacion' OR estado = 'Por pagar'";
 $resultado = mysqli_query($conexion, $query);
 
 $reservas = [];
